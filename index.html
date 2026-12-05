@@ -3,29 +3,280 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbf7f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Belegung">
 <title>Belegung – Jugendhaus Shalom</title>
 <style>
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fbf7f2}
-  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
-  #off{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
-       font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:#2b2f5a;text-align:center;padding:20px}
+  html,body{margin:0;height:100%;background:#fbf7f2;color:#3d3a4b;overflow:hidden}
+  body{font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:1.05vw;line-height:1.25}
+  .wrap{display:flex;flex-direction:column;height:100vh;box-sizing:border-box;padding:1.5vw 2vw 1.1vw}
+  header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.1vw}
+  h1{margin:0;font-size:2.5vw;font-weight:800;letter-spacing:-.02em}
+  .date{font-size:1.45vw;color:#8a8597;font-weight:600;margin-top:.2vw}
+  .clock{font-size:4vw;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  main{flex:1;display:flex;gap:1.2vw;min-height:0}
+  .panel{background:#ffffff;box-shadow:0 .2vw .8vw rgba(120,100,160,.08);border-radius:1.2vw;padding:1.1vw 1.2vw;display:flex;flex-direction:column;min-width:0}
+  .panel h2{margin:0 0 .7vw;font-size:1.55vw;display:flex;align-items:center;gap:.6vw}
+  .dot{width:1vw;height:1vw;border-radius:50%;display:inline-block;flex:none}
+  .c-Chill{background:#ffb3cf} .c-Beamer{background:#cdb8ff} .c-PC{background:#a9d6fb}
+  .closed{flex:1;display:flex;align-items:center;justify-content:center;color:#8a8597;font-size:1.6vw;font-weight:700}
+
+  /* Heute */
+  table{width:100%;border-collapse:separate;border-spacing:.35vw;table-layout:fixed}
+  th{font-size:1.1vw;color:#8a8597;font-weight:700;text-align:left;padding:0 .5vw .2vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  th.time{width:8.4vw}
+  td{background:#f3f1f8;border-radius:.6vw;padding:.6vw .8vw;font-size:1.4vw;font-weight:700;vertical-align:middle;overflow:hidden;white-space:normal;overflow-wrap:break-word;line-height:1.15;height:var(--rh,4.4vw)}
+  .pc td{font-size:1.1vw;padding:.5vw .5vw;overflow-wrap:normal}
+  td.time{background:transparent;color:#5c5770;font-variant-numeric:tabular-nums;font-size:1.2vw;padding-left:.3vw;overflow:visible;white-space:nowrap}
+  .pc td.time{font-size:1.15vw}
+  td.free{color:#2d6a4f;font-weight:600;background:#d8f3dc}
+  td.taken{background:#dde5ff;color:#2b2f5a}
+  tr.now td{box-shadow:inset 0 0 0 .18vw #f2c14e}
+  tr.now td.time{color:#b8860b;box-shadow:none}
+  tr.now td.time b{display:block;font-size:.8vw;letter-spacing:.08em}
+  tr.past td{opacity:.4}
+
+  /* Gesamtübersicht */
+  .all{flex:1;display:grid;grid-template-columns:3.2vw repeat(var(--nd),1fr);column-gap:.6vw;row-gap:.6vw;min-height:0}
+  .all .dh{background:#f1edf7;border-radius:.7vw;padding:.35vw .6vw;font-size:1.15vw;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
+  .all .dh small{font-size:.85vw;color:#8a8597;font-weight:600}
+  .all .dh.today{background:#fff1c9;color:#8a6d1f}
+  .all .dh.today small{color:#8a6d1f}
+  .all .al{border-radius:.7vw;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font-size:1.05vw;font-weight:800;letter-spacing:.04em;color:#3d3a4b}
+  .all .al.c-Chill{background:#ffc8dd} .all .al.c-Beamer{background:#dccfff} .all .al.c-PC{background:#bde0fe}
+  .all .cell{background:#ffffff;box-shadow:0 .15vw .6vw rgba(120,100,160,.08);border-radius:.7vw;padding:.4vw .45vw;display:flex;flex-direction:column;gap:.22vw;min-height:0;overflow:hidden}
+  .all .cell.today{box-shadow:inset 0 0 0 .16vw #f2c14e}
+  .all .ln{display:flex;align-items:center;gap:.3vw;border-radius:.35vw;padding:.08vw .15vw}
+  .all .ln.now{background:#fff1c9}
+  .all .ln.past{opacity:.4}
+  .all .tm{width:4.3vw;flex:none;font-size:.78vw;font-weight:700;color:#5c5770;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .all .ln.now .tm{color:#8a6d1f}
+  .all .chips{flex:1;display:grid;gap:.22vw;min-width:0}
+  .all .ch{border-radius:.3vw;padding:.12vw .3vw;font-size:.8vw;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+  .all .ch i{font-style:normal;opacity:.6;margin-right:.2vw}
+  .all .ch.free{background:#d8f3dc;color:#2d6a4f;font-weight:600}
+  .all .ch.taken{background:#dde5ff;color:#2b2f5a}
+  .all .none{color:#b3adc2;font-size:.85vw;margin:auto}
+  .all .ln.pcl .tm{width:3.9vw}
+  .all .ln.pcl .ch{font-size:.76vw;padding:.1vw .3vw}
+
+  /* Woche */
+  .week{flex:1;display:flex;gap:.8vw;min-height:0}
+  .wday{flex:1;background:#ffffff;box-shadow:0 .15vw .6vw rgba(120,100,160,.08);border-radius:1vw;padding:.8vw;display:flex;flex-direction:column;gap:.45vw;min-width:0}
+  .wday.today{box-shadow:inset 0 0 0 .2vw #f2c14e}
+  .wday.pastday{opacity:.4}
+  .wday h3{margin:0 0 .2vw;font-size:1.35vw;display:flex;justify-content:space-between;align-items:baseline}
+  .wday h3 small{font-size:.95vw;color:#8a8597;font-weight:600}
+  .wday.today h3{color:#8a6d1f}
+  .wslot{background:#f6f3fb;border-radius:.6vw;padding:.4vw .5vw;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+  .wslot.now{box-shadow:inset 0 0 0 .16vw #f2c14e}
+  .wslot.past{opacity:.35}
+  .wslot .t{font-size:.9vw;color:#5c5770;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:.25vw}
+  .wcells{display:grid;gap:.3vw}
+  .wc{border-radius:.4vw;padding:.25vw .4vw;font-size:1vw;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wc i{font-style:normal;color:#8a8597;font-weight:600;margin-right:.3vw}
+  .wc.free{background:#d8f3dc;color:#2d6a4f;font-weight:600}
+  .wc.taken{background:#dde5ff;color:#2b2f5a}
+
+  footer{display:flex;justify-content:space-between;align-items:center;margin-top:.9vw;color:#8a8597;font-size:1.05vw}
+  footer .hint span{margin-right:2vw}
+  .pager span{display:inline-block;width:.7vw;height:.7vw;border-radius:50%;background:#ddd6ea;margin-left:.45vw}
+  .pager span.on{background:#f2c14e}
+  .status{font-size:.9vw;margin-left:1.2vw}
+  .status.err{color:#c0504d}
 </style>
 </head>
 <body>
-<iframe id="app" src="https://script.google.com/macros/s/AKfycbz5myeJFBB6ulpYaVSTtbBk2389bmupCvsBwjjeEOw5SldNARBmJ0uv1JS_Fu8ChoMJ/exec?view=tv" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
-<div id="off"><div style="font-size:3rem">📡</div><h2>Keine Internetverbindung</h2><p>Die Seite lädt automatisch neu, sobald das Netz wieder da ist.</p></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Belegung heute</h1>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="clock" id="clock">--:--</div>
+  </header>
+  <main id="main"><div class="closed">Lade …</div></main>
+  <footer>
+    <div class="hint" id="hint"></div>
+    <div><span class="pager" id="pager"></span><span class="status" id="status"></span></div>
+  </footer>
+</div>
+
 <script>
-var APP = "https://script.google.com/macros/s/AKfycbz5myeJFBB6ulpYaVSTtbBk2389bmupCvsBwjjeEOw5SldNARBmJ0uv1JS_Fu8ChoMJ/exec?view=tv";
-var off = document.getElementById('off');
-window.addEventListener('offline', function(){ off.style.display='flex'; });
-window.addEventListener('online',  function(){ off.style.display='none'; document.getElementById('app').src = APP; });
-// Alle 6 Stunden komplett neu laden (frische Daten, kein Banner)
-setTimeout(function(){ location.reload(); }, 6*60*60*1000);
-// Mauszeiger auf dem Bildschirm ausblenden, wenn er 3 Sekunden nicht bewegt wird
-var t; function hide(){ document.body.style.cursor='none'; }
-document.addEventListener('mousemove', function(){ document.body.style.cursor=''; clearTimeout(t); t=setTimeout(hide,3000); });
-t=setTimeout(hide,3000);
+/* ---------- Verbindung zum Google-Skript ----------
+   Läuft die Seite in Apps Script → google.script.run.
+   Läuft sie auf GitHub → Anfrage an die Web-App, OHNE Google-Anmeldung (keine Alterssperre). */
+var API_URL = 'https://script.google.com/macros/s/AKfycbz5myeJFBB6ulpYaVSTtbBk2389bmupCvsBwjjeEOw5SldNARBmJ0uv1JS_Fu8ChoMJ/exec';
+function gas(fn, args, ok, fail){
+  if (window.google && google.script && google.script.run) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){ fail((e&&e.message)||String(e)); });
+    r[fn].apply(r, args); return;
+  }
+  fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn:fn, args:args}), credentials:'omit', redirect:'follow' })
+    .then(function(res){ if(!res.ok) throw new Error('Server antwortet nicht ('+res.status+')'); return res.json(); })
+    .then(function(j){ if(j && j.ok) ok(j.result); else fail((j && j.error) || 'Unbekannter Fehler'); })
+    .catch(function(e){ fail((e && e.message) || String(e)); });
+}
+var MODE = '<?= mode ?>';   // 'gesamt' (alles auf einer Seite) oder 'wechsel'
+if (MODE.charAt(0) === '<') MODE = /[?&]modus=wechsel/.test(location.search) ? 'wechsel' : 'gesamt';   // auf GitHub: …/?modus=wechsel
+/* Modus „wechsel“: Heute → Woche Chillräume → Woche Beamerraum → Woche PCs */
+var VIEWS = [ {k:'today', sec:25}, {k:'Chill', sec:15}, {k:'Beamer', sec:15}, {k:'PC', sec:15} ];
+var AREA_NAME = { Chill:'Chillräume', Beamer:'Beamerraum', PC:'Computer Corner' };
+var W = null, LAST_OK = 0, VI = 0, VTIMER = null;
+var WD = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+var WDS = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+var MON = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+function pad(n){ return (n<10?'0':'')+n; }
+function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function hm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function dObj(k){ var p=k.split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
+function find(day, room, start){ for(var i=0;i<day.bookings.length;i++){ var x=day.bookings[i]; if(x.room===room && x.start===start) return x; } return null; }
+function roomsOf(area){ return W.rooms.filter(function(r){ return r.area===area; }); }
+function status(t, err){ var s=document.getElementById('status'); s.textContent=t; s.className='status'+(err?' err':''); }
+
+function load(){
+  gas('getWeek', [ymd(new Date())],
+    function(w){ var first=!W; W=w; LAST_OK=Date.now(); status('aktualisiert '+hm(new Date())); if(MODE!=='wechsel'){ paintAll(); } else if(first) show(0); else paint(); },
+    function(){ status('⚠ Verbindungsproblem – versuche erneut …', true); });
+}
+
+function tick(){
+  var d = new Date();
+  document.getElementById('clock').textContent = hm(d);
+  if (W && W.today.date !== ymd(d)) load();   // Tageswechsel
+  if (LAST_OK && Date.now()-LAST_OK > 3*60*1000) status('⚠ keine Verbindung seit '+Math.round((Date.now()-LAST_OK)/60000)+' Min.', true);
+}
+
+function show(i){
+  VI = i % VIEWS.length;
+  var guard = 0; // Bereiche ohne Zeiten in dieser Woche überspringen
+  while (W && VIEWS[VI].k!=='today' && !W.days.some(function(d){ return (d.slots[VIEWS[VI].k]||[]).length; }) && guard++<VIEWS.length) VI=(VI+1)%VIEWS.length;
+  paint();
+  clearTimeout(VTIMER); VTIMER = setTimeout(function(){ show(VI+1); }, VIEWS[VI].sec*1000);
+}
+
+function paint(){
+  if(!W) return;
+  var v = VIEWS[VI].k, d = new Date();
+  document.getElementById('pager').innerHTML = VIEWS.map(function(x,i){ return '<span class="'+(i===VI?'on':'')+'"></span>'; }).join('');
+  var hint = W.hint || 'Anmeldung bei den Mitarbeitenden oder Ehrenamtlichen';
+  document.getElementById('hint').innerHTML = '<span>📝 '+esc(hint)+'</span><span>EN: Ask the staff to register</span><span>UA: Запис у персоналу</span>';
+  var house = W.house ? ' · '+esc(W.house) : '';
+  if (v==='today'){
+    document.getElementById('title').innerHTML = 'Belegung heute'+house;
+    document.getElementById('date').textContent = WD[d.getDay()]+', '+d.getDate()+'. '+MON[d.getMonth()]+' '+d.getFullYear();
+    paintToday();
+  } else {
+    var m = dObj(W.monday), s = dObj(W.days[W.days.length-1].date);
+    document.getElementById('title').innerHTML = '<span class="dot c-'+v+'" style="width:1.6vw;height:1.6vw;margin-right:.8vw;vertical-align:.15vw"></span>Wochenübersicht · '+AREA_NAME[v];
+    document.getElementById('date').textContent = m.getDate()+'. '+(m.getMonth()!==s.getMonth()?MON[m.getMonth()]+' ':'')+'– '+s.getDate()+'. '+MON[s.getMonth()]+' · nächste Öffnungstage – freie Plätze für die Voranmeldung';
+    paintWeek(v);
+  }
+}
+
+/* ---------- Heute ---------- */
+function table(day, area){
+  var slots = day.slots[area] || [];
+  var rooms = roomsOf(area);
+  if (!slots.length) return '<div class="closed">Heute keine Zeiten</div>';
+  var now = hm(new Date());
+  var rowH = Math.min(4.4, Math.max(2.6, 34/slots.length));
+  var h = '<table class="'+(area==='PC'?'pc':'')+'" style="--rh:'+rowH+'vw"><tr><th class="time">Zeit</th>';
+  rooms.forEach(function(r){ h += '<th>'+(rooms.length>1?esc(r.name):'Belegung')+'</th>'; });
+  h += '</tr>';
+  slots.forEach(function(s){
+    var cls = (now>=s.start && now<s.end) ? 'now' : (now>=s.end ? 'past' : '');
+    h += '<tr class="'+cls+'"><td class="time">'+(cls==='now'?'<b>JETZT</b>':'')+esc(s.start)+'–'+esc(s.end)+'</td>';
+    rooms.forEach(function(r){
+      var b = find(day, r.id, s.start);
+      h += b ? '<td class="taken">'+esc(b.name)+'</td>' : '<td class="free">frei</td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</table>';
+}
+function paintToday(){
+  var day = W.today, flex = {Chill:3.6, Beamer:2.2, PC:5.6};
+  document.getElementById('main').innerHTML = ['Chill','Beamer','PC'].map(function(a){
+    return '<section class="panel" style="flex:'+flex[a]+'"><h2><span class="dot c-'+a+'"></span>'+AREA_NAME[a]+'</h2><div>'+table(day,a)+'</div></section>';
+  }).join('');
+}
+
+/* ---------- Woche ---------- */
+function paintWeek(area){
+  var rooms = roomsOf(area), today = ymd(new Date()), now = hm(new Date());
+  var cols = area==='PC' ? 2 : rooms.length;
+  var short = function(r){ return area==='PC' ? r.name.replace('PC ','') : (area==='Chill' ? r.name.replace('Chillraum ','') : ''); };
+  var days = W.days.filter(function(d){ return (d.slots[area]||[]).length; });
+  document.getElementById('main').innerHTML = '<div class="week">' + (days.length ? days.map(function(d){
+    var dd = dObj(d.date), isT = d.date===today, past = d.date<today;
+    var slots = d.slots[area].map(function(s){
+      var cls = isT ? (now>=s.start && now<s.end ? 'now' : (now>=s.end ? 'past' : '')) : '';
+      var cells = rooms.map(function(r){
+        var b = find(d, r.id, s.start), lab = short(r);
+        return '<div class="wc '+(b?'taken':'free')+'">'+(lab?'<i>'+esc(lab)+'</i>':'')+(b?esc(b.name):'frei')+'</div>';
+      }).join('');
+      return '<div class="wslot '+cls+'"><div class="t">'+esc(s.start)+'–'+esc(s.end)+'</div><div class="wcells" style="grid-template-columns:repeat('+cols+',1fr)">'+cells+'</div></div>';
+    }).join('');
+    return '<div class="wday '+(isT?'today':'')+(past?' pastday':'')+'"><h3>'+WDS[dd.getDay()]+'<small>'+(isT?'heute':dd.getDate()+'.'+(dd.getMonth()+1)+'.')+'</small></h3>'+slots+'</div>';
+  }).join('') : '<div class="closed">Diese Woche keine Zeiten</div>') + '</div>';
+}
+
+/* ---------- Gesamtübersicht: alle Bereiche, nächste 6 Öffnungstage ---------- */
+function tshort(s,e){ var f=function(x){ return x.slice(3)==='00' ? String(+x.slice(0,2)) : (+x.slice(0,2))+':'+x.slice(3); }; return f(s)+'–'+f(e); }
+function paintAll(){
+  var d = new Date(), today = ymd(d), now = hm(d);
+  var house = W.house ? ' · '+esc(W.house) : '';
+  var f = dObj(W.days[0].date), l = dObj(W.days[W.days.length-1].date);
+  document.getElementById('title').innerHTML = 'Belegung'+house;
+  document.getElementById('date').textContent = 'Heute und die nächsten Öffnungstage: '+f.getDate()+'. '+(f.getMonth()!==l.getMonth()?MON[f.getMonth()]+' ':'')+'– '+l.getDate()+'. '+MON[l.getMonth()]+' · grün = frei · bei den PCs steht die Nummer';
+  document.getElementById('pager').innerHTML = '';
+  var hint = W.hint || 'Anmeldung bei den Mitarbeitenden oder Ehrenamtlichen';
+  document.getElementById('hint').innerHTML = '<span>📝 '+esc(hint)+'</span><span>EN: Ask the staff to register</span><span>UA: Запис у персоналу</span>';
+
+  var areas = ['Chill','Beamer','PC'], days = W.days;
+  // Zeilenhöhe je Bereich nach der größten Slot-Anzahl (PCs: 2 Zeilen pro Slot)
+  var weight = areas.map(function(a){
+    var m = 1; days.forEach(function(x){ m = Math.max(m, (x.slots[a]||[]).length); });
+    return m * (a==='PC' ? 3 : 1);
+  });
+  var h = '<div class="all" style="--nd:'+days.length+';grid-template-rows:auto '+weight.map(function(w){ return w+'fr'; }).join(' ')+'"><div></div>';
+  days.forEach(function(x){
+    var dd = dObj(x.date), isT = x.date===today;
+    h += '<div class="dh '+(isT?'today':'')+'">'+WDS[dd.getDay()]+'<small>'+(isT?'heute':dd.getDate()+'.'+(dd.getMonth()+1)+'.')+'</small></div>';
+  });
+  areas.forEach(function(a){
+    var rooms = roomsOf(a), cols = a==='PC' ? 2 : rooms.length;
+    h += '<div class="al c-'+a+'">'+(a==='Chill'?'Chillräume':a==='Beamer'?'Beamer':'PCs')+'</div>';
+    days.forEach(function(x){
+      var isT = x.date===today, sl = x.slots[a]||[];
+      h += '<div class="cell '+(isT?'today':'')+'">';
+      if(!sl.length) h += '<div class="none">keine Zeiten</div>';
+      sl.forEach(function(s){
+        var cls = isT ? (now>=s.start && now<s.end ? 'now' : (now>=s.end ? 'past' : '')) : '';
+        h += '<div class="ln '+cls+(a==='PC'?' pcl':'')+'"><span class="tm">'+tshort(s.start,s.end)+'</span><div class="chips" style="grid-template-columns:repeat('+cols+',1fr)">';
+        rooms.forEach(function(r){
+          var b = find(x, r.id, s.start);
+          var lab = a==='PC' ? r.name.replace('PC ','') : (a==='Chill' ? r.name.replace('Chillraum ','') : '');
+          var txt = b ? esc(b.name) : (a==='PC' ? '' : 'frei');
+          h += '<span class="ch '+(b?'taken':'free')+'">'+(lab?'<i>'+lab+'</i>':'')+txt+'</span>';
+        });
+        h += '</div></div>';
+      });
+      h += '</div>';
+    });
+  });
+  document.getElementById('main').innerHTML = h + '</div>';
+}
+
+tick(); load();
+setInterval(function(){ if(W && MODE!=='wechsel') paintAll(); }, 60000);   // „jetzt“ jede Minute nachziehen
+setInterval(tick, 15000);
+setInterval(load, 30000);
+setTimeout(function(){ location.reload(); }, 6*60*60*1000); // alle 6 h frisch laden
 </script>
 </body>
 </html>

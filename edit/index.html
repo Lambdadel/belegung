@@ -3,24 +3,422 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbf7f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Belegung">
 <title>Belegung bearbeiten</title>
 <style>
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#fbf7f2}
-  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
-  #off{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
-       font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:#2b2f5a;text-align:center;padding:20px}
+  :root{--bg:#f3f4f8;--card:#fff;--ink:#1b2033;--muted:#6b7190;--line:#e3e5ee;--accent:#3b5bdb;--chill:#e64980;--pc:#1c7ed6;--free:#2b8a3e;--bad:#e03131}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  button{font:inherit;border:0;cursor:pointer;color:inherit}
+  input{font:inherit}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 14px 80px}
+  header{display:flex;justify-content:space-between;align-items:center;margin:4px 0 12px}
+  h1{font-size:1.25rem;margin:0}
+  .ghost{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-weight:600;font-size:.9rem}
+  .days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:0 -14px;padding-left:14px;padding-right:14px;scrollbar-width:none}
+  .day{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;min-width:64px}
+  .day b{display:block;font-size:.95rem}
+  .day small{color:var(--muted);font-size:.78rem}
+  .day.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .day.on small{color:#c8cbe0}
+  .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin:12px 0}
+  .tab{padding:10px;border-radius:10px;font-weight:700;background:transparent;color:var(--muted)}
+  .tab.on.chill{background:var(--chill);color:#fff}
+  .tab.on.pc{background:var(--pc);color:#fff}
+  .tab.on.beamer{background:#7048e8;color:#fff}
+  .tab{font-size:.92rem;padding:10px 4px}
+  .slot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .slot.past{opacity:.55}
+  .slot.now{border:2px solid #f59f00}
+  .slot h3{margin:0 0 8px;font-size:1rem;display:flex;justify-content:space-between}
+  .slot h3 em{font-style:normal;font-size:.78rem;background:#fff3bf;color:#8a5a00;padding:2px 8px;border-radius:999px}
+  .cells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cells.pc{grid-template-columns:repeat(3,1fr)}
+  .cell{border-radius:10px;padding:9px 8px;text-align:left;min-height:56px;display:flex;flex-direction:column;justify-content:center}
+  .cell .r{font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .cell .n{font-weight:700;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cell .s{font-size:.75rem;color:var(--muted)}
+  .cell.free{background:#ebfbee;border:1px dashed #8ce99a}
+  .cell.free .n{color:var(--free)}
+  .cell.taken{background:#edf2ff;border:1px solid #bac8ff}
+  .empty{color:var(--muted);text-align:center;padding:30px 10px}
+  /* PIN */
+  .pin{max-width:360px;margin:12vh auto 0;background:var(--card);border-radius:18px;padding:24px;border:1px solid var(--line);text-align:center}
+  .pin input{width:100%;font-size:1.6rem;text-align:center;letter-spacing:.3em;padding:12px;border-radius:12px;border:2px solid var(--line);margin:14px 0}
+  .btn{width:100%;padding:13px;border-radius:12px;font-weight:700;font-size:1rem;background:var(--accent);color:#fff}
+  .btn.red{background:var(--bad)}
+  .btn.gray{background:#e9ecef;color:var(--ink)}
+  .err{color:var(--bad);font-weight:600;min-height:1.2em;margin-top:8px}
+  /* Modal */
+  .modal{position:fixed;inset:0;background:rgba(20,24,40,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+  .modal.on{display:flex}
+  .sheet{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+  .hist{border-bottom:1px solid var(--line);padding:9px 0;font-size:.9rem}
+  .hist:last-child{border-bottom:0}
+  .hist .top{display:flex;justify-content:space-between;gap:8px}
+  .hist .who{font-weight:800}
+  .hist .at{color:var(--muted);font-size:.8rem;white-space:nowrap}
+  .hist .add{color:var(--free);font-weight:700}
+  .hist .del{color:var(--bad);font-weight:700}
+  .hist .det{color:var(--muted);font-size:.8rem}
+  .hfilter{display:flex;gap:6px;margin:8px 0 4px;flex-wrap:wrap}
+  .hfilter button{background:#f1f3f5;border-radius:999px;padding:6px 12px;font-weight:600;font-size:.85rem}
+  .hfilter button.on{background:var(--ink);color:#fff}
+  .sheet h3{margin:0 0 2px}
+  .sheet p.sub{margin:0 0 12px;color:var(--muted)}
+  label{display:block;font-size:.82rem;font-weight:700;color:var(--muted);margin:10px 0 5px}
+  .sheet input[type=text]{width:100%;padding:12px;border-radius:10px;border:2px solid var(--line);font-size:1.05rem}
+  .sheet input[type=text]:focus{outline:none;border-color:var(--accent)}
+  .ck{display:flex;gap:10px;align-items:center;font-weight:600;margin-top:12px;color:var(--ink);font-size:.95rem}
+  .ck input{width:22px;height:22px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .warn{background:#fff3bf;color:#5c3c00;border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:600}
+  .toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-80px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;transition:transform .25s;z-index:30;max-width:90vw}
+  .toast.on{transform:translate(-50%,0)}
+  .busy{position:fixed;inset:0;background:rgba(255,255,255,.5);display:none;align-items:center;justify-content:center;z-index:25;font-weight:700}
+  .busy.on{display:flex}
+  .sheet input[type=number],.sheet input[type=time]{width:100%;padding:10px;border-radius:10px;border:2px solid var(--line);font-size:1rem;background:#fff}
+  .admtabs{display:flex;gap:6px;margin:10px 0 4px}
+  .admtabs button,.achips button{background:#f1f3f5;border-radius:999px;padding:7px 14px;font-weight:700;font-size:.88rem}
+  .admtabs button.on,.achips button.on{background:var(--ink);color:#fff}
+  .achips{display:flex;gap:6px;margin:8px 0}
+  .tday{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+  .tday b{display:block;margin-bottom:4px}
+  .trow{display:grid;grid-template-columns:1fr auto 1fr auto;gap:6px;align-items:center;margin:5px 0}
+  .trow.bad input{border-color:var(--bad)}
+  .trow .x{background:#fff0f0;color:var(--bad);border-radius:8px;width:36px;height:36px;font-weight:800}
+  .addslot{background:#ebfbee;color:var(--free);border-radius:8px;padding:6px 10px;font-weight:700;font-size:.85rem;margin-top:4px}
+  .badge{background:#7048e8;color:#fff;border-radius:999px;padding:2px 8px;font-size:.72rem;font-weight:800;margin-left:6px;vertical-align:middle}
+  .note{color:var(--muted);font-size:.82rem;margin:6px 0 0}
+  .foot{color:var(--muted);font-size:.82rem;text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
-<iframe id="app" src="https://script.google.com/macros/s/AKfycbz5myeJFBB6ulpYaVSTtbBk2389bmupCvsBwjjeEOw5SldNARBmJ0uv1JS_Fu8ChoMJ/exec" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
-<div id="off"><div style="font-size:3rem">📡</div><h2>Keine Internetverbindung</h2><p>Die Seite lädt automatisch neu, sobald das Netz wieder da ist.</p></div>
-<script>
-var APP = "https://script.google.com/macros/s/AKfycbz5myeJFBB6ulpYaVSTtbBk2389bmupCvsBwjjeEOw5SldNARBmJ0uv1JS_Fu8ChoMJ/exec";
-var off = document.getElementById('off');
-window.addEventListener('offline', function(){ off.style.display='flex'; });
-window.addEventListener('online',  function(){ off.style.display='none'; document.getElementById('app').src = APP; });
+<div id="pinview" class="pin" style="display:none">
+  <div style="font-size:2.2rem">🔒</div>
+  <h2 style="margin:6px 0 0">Belegung bearbeiten</h2>
+  <p style="color:var(--muted);margin:6px 0 0">PIN für Mitarbeitende und Ehrenamtliche<br><small>(Admins melden sich hier mit ihrem Admin-Code an)</small></p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+  <input id="me" type="text" maxlength="10" autocomplete="off" placeholder="Dein Kürzel, z. B. MG" style="width:100%;font-size:1.1rem;text-align:center;padding:12px;border-radius:12px;border:2px solid var(--line);margin:0 0 14px">
+  <button class="btn" id="pinok">Weiter</button>
+  <div class="err" id="pinerr"></div>
+</div>
 
+<div id="app" class="wrap" style="display:none">
+  <header>
+    <h1>📋 Belegung<span class="badge" id="adminbadge" style="display:none">Admin</span></h1>
+    <div style="display:flex;gap:6px">
+      <button class="ghost" id="admin" style="display:none">⚙️</button>
+      <button class="ghost" id="history">🕘 Verlauf</button>
+      <button class="ghost" id="reload">↻</button>
+      <button class="ghost" id="mebtn">👤 <span id="mename"></span></button>
+    </div>
+  </header>
+  <div class="days" id="days"></div>
+  <div class="tabs">
+    <button class="tab chill" data-area="Chill">🛋️ Chillräume</button>
+    <button class="tab beamer" data-area="Beamer">📽️ Beamerraum</button>
+    <button class="tab pc" data-area="PC">💻 PCs</button>
+  </div>
+  <div id="slots"></div>
+  <div class="foot">Änderungen erscheinen nach spätestens 30 Sekunden auf dem TV.<br><button class="ghost" id="logout" style="margin-top:8px">Abmelden</button></div>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy">Speichere …</div>
+
+<script>
+var PIN = '', ROLE = '', ME = '', DATA = null, AREA = 'Chill', DAY = null;
+var WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+function $(s){ return document.querySelector(s); }
+function pad(n){ return (n<10?'0':'')+n; }
+function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function hm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k)||''; if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return ''; } }
+function toast(m){ var t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(function(){ t.classList.remove('on'); },2400); }
+function busy(on){ $('#busy').classList.toggle('on', !!on); }
+/* ---------- Verbindung zum Google-Skript ----------
+   Läuft die Seite in Apps Script → google.script.run.
+   Läuft sie auf GitHub → Anfrage an die Web-App, OHNE Google-Anmeldung (keine Alterssperre). */
+var API_URL = 'https://script.google.com/macros/s/AKfycbz5myeJFBB6ulpYaVSTtbBk2389bmupCvsBwjjeEOw5SldNARBmJ0uv1JS_Fu8ChoMJ/exec';
+function gas(fn, args, ok, fail){
+  if (window.google && google.script && google.script.run) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){ fail((e&&e.message)||String(e)); });
+    r[fn].apply(r, args); return;
+  }
+  fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn:fn, args:args}), credentials:'omit', redirect:'follow' })
+    .then(function(res){ if(!res.ok) throw new Error('Server antwortet nicht ('+res.status+')'); return res.json(); })
+    .then(function(j){ if(j && j.ok) ok(j.result); else fail((j && j.error) || 'Unbekannter Fehler'); })
+    .catch(function(e){ fail((e && e.message) || String(e)); });
+}
+function call(fn, args, ok, fail){
+  gas(fn, args, ok, function(m){ busy(false); if(fail) fail(m); else toast('⚠ '+m); });
+}
+
+/* ---------- PIN ---------- */
+function tryPin(p, silent){
+  call('checkPin',[p],function(ok){
+    if(ok){
+      PIN=p; ls('belegung-pin',p);
+      ROLE = (ok && ok.role) || 'user';
+      $('#admin').style.display = ROLE==='admin' ? '' : 'none';
+      $('#adminbadge').style.display = ROLE==='admin' ? '' : 'none';
+      $('#history').style.display = (ok.hist===false) ? 'none' : '';
+      ME = ($('#me').value.trim() || ls('belegung-me')).slice(0,10);
+      if(!ME){ $('#pinview').style.display='block'; $('#pinerr').textContent='Bitte dein Kürzel eingeben – es erscheint im Verlauf.'; $('#me').focus(); return; }
+      ls('belegung-me', ME); $('#mename').textContent = ME;
+      $('#pinview').style.display='none'; $('#app').style.display='block'; start();
+    }
+    else { ls('belegung-pin',null); $('#pinview').style.display='block'; $('#app').style.display='none'; if(!silent) $('#pinerr').textContent='PIN stimmt nicht.'; }
+  }, function(m){ $('#pinview').style.display='block'; $('#pinerr').textContent='Keine Verbindung: '+m; });
+}
+$('#pinok').onclick = function(){
+  $('#pinerr').textContent='';
+  if(!$('#me').value.trim() && !ls('belegung-me')){ $('#pinerr').textContent='Bitte dein Kürzel eingeben – es erscheint im Verlauf.'; return; }
+  tryPin($('#pin').value.trim());
+};
+$('#me').value = ls('belegung-me');
+$('#mebtn').onclick = function(){
+  $('#sheet').innerHTML = '<h3>Wer bist du?</h3><p class="sub">Dein Kürzel wird bei jeder Änderung im Verlauf gespeichert.</p>'+
+    '<input type="text" id="menew" maxlength="10" value="'+esc(ME)+'"><div class="row"><button class="btn gray" id="bcancel">Abbrechen</button><button class="btn" id="mesave">Speichern</button></div>';
+  $('#modal').classList.add('on'); $('#bcancel').onclick=close;
+  $('#mesave').onclick=function(){ var v=$('#menew').value.trim().slice(0,10); if(!v) return; ME=v; ls('belegung-me',v); $('#mename').textContent=v; close(); toast('Hallo '+v+'!'); };
+};
+$('#pin').addEventListener('keydown', function(e){ if(e.key==='Enter') $('#pinok').click(); });
+$('#logout').onclick = function(){ ls('belegung-pin',null); ls('belegung-me',null); ME=''; $('#me').value=''; PIN=''; ROLE=''; $('#app').style.display='none'; $('#pin').value=''; $('#pinview').style.display='block'; };
+
+/* ---------- Tage ---------- */
+function dayList(){
+  var out=[], d=new Date();
+  for(var i=0; out.length<8 && i<14; i++){
+    var x=new Date(d.getFullYear(), d.getMonth(), d.getDate()+i);
+    if(x.getDay()===0) continue; // Sonntag geschlossen
+    out.push(x);
+  }
+  return out;
+}
+function renderDays(){
+  var today=ymd(new Date());
+  $('#days').innerHTML = dayList().map(function(x){
+    var k=ymd(x), lab = k===today ? 'Heute' : WD[x.getDay()];
+    return '<button class="day '+(k===DAY?'on':'')+'" data-day="'+k+'"><b>'+lab+'</b><small>'+x.getDate()+'.'+(x.getMonth()+1)+'.</small></button>';
+  }).join('');
+}
+
+function start(){
+  var list = dayList(); DAY = DAY || ymd(list[0]);
+  AREA = ls('belegung-area') || 'Chill';
+  renderDays(); load();
+}
+function load(){
+  call('getDay',[DAY],function(d){ DATA=d; render(); });
+}
+
+/* ---------- Anzeige ---------- */
+function render(){
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-area')===AREA); });
+  if(!DATA || DATA.date!==DAY){ $('#slots').innerHTML='<div class="empty">Lade …</div>'; return; }
+  var slots = DATA.slots[AREA] || [];
+  var rooms = DATA.rooms.filter(function(r){ return r.area===AREA; });
+  if(!slots.length && DATA.satClosed && DATA.satClosed[AREA]){ $('#slots').innerHTML='<div class="empty">Dieser Samstag ist nicht freigeschaltet.<br><small>'+(ROLE==='admin'?'Freischalten unter ⚙️ → Samstage.':'Freischalten können nur Admins.')+'</small></div>'; return; }
+  if(!slots.length){ $('#slots').innerHTML='<div class="empty">An diesem Tag gibt es hier keine Zeiten.<br><small>'+(ROLE==='admin'?'Zeiten änderst du unter ⚙️ → Zeiten.':'Zeiten können nur Admins ändern.')+'</small></div>'; return; }
+  var isToday = DAY===ymd(new Date()), now=hm(new Date());
+  $('#slots').innerHTML = slots.map(function(s){
+    var cls = !isToday ? '' : (now>=s.start && now<s.end ? 'now' : (now>=s.end ? 'past' : ''));
+    var cells = rooms.map(function(r){
+      var b = find(r.id, s.start);
+      if(b) return '<button class="cell taken" data-b="'+esc(b.id)+'"><span class="r">'+esc(r.name)+'</span><span class="n">'+esc(b.name)+'</span><span class="s">'+(b.weekly?'↻ jede Woche · ':'')+(b.staff?esc(b.staff):'')+'</span></button>';
+      return '<button class="cell free" data-room="'+r.id+'" data-start="'+s.start+'" data-end="'+s.end+'"><span class="r">'+esc(r.name)+'</span><span class="n">+ frei</span></button>';
+    }).join('');
+    return '<div class="slot '+cls+'"><h3><span>'+s.start+' – '+s.end+'</span>'+(cls==='now'?'<em>jetzt</em>':'')+'</h3><div class="cells '+(AREA==='PC'?'pc':'')+'" style="grid-template-columns:repeat('+Math.min(3,rooms.length)+',1fr)">'+cells+'</div></div>';
+  }).join('');
+}
+function find(room, start){
+  for(var i=0;i<DATA.bookings.length;i++){ var x=DATA.bookings[i]; if(x.room===room && x.start===start) return x; }
+  return null;
+}
+function roomName(id){ for(var i=0;i<DATA.rooms.length;i++) if(DATA.rooms[i].id===id) return DATA.rooms[i].name; return id; }
+function dayLabel(){ var p=DAY.split('-'); var d=new Date(+p[0],+p[1]-1,+p[2]); return WD[d.getDay()]+', '+d.getDate()+'.'+(d.getMonth()+1)+'.'; }
+
+/* ---------- Buchen ---------- */
+function openBook(room, s, e){
+  var area = AREA;
+  $('#sheet').innerHTML =
+    '<h3>'+esc(roomName(room))+'</h3><p class="sub">'+dayLabel()+' · '+s+' – '+e+'</p>'+
+    '<label>Name(n)</label><input type="text" id="bname" maxlength="40" placeholder="'+(area==='PC'?'z. B. Damian':'z. B. Sina, Marti')+'" autocomplete="off">'+
+    '<label>Kürzel MA/EA</label><input type="text" id="bstaff" maxlength="10" value="'+esc(ls('belegung-staff')||ME)+'" placeholder="z. B. MG" autocomplete="off">'+
+    '<label class="ck"><input type="checkbox" id="bweek"> Fester Slot – jede Woche</label>'+
+    '<div id="bwarn"></div>'+
+    '<div class="row"><button class="btn gray" id="bcancel">Abbrechen</button><button class="btn" id="bsave">Eintragen</button></div>';
+  $('#modal').classList.add('on');
+  setTimeout(function(){ $('#bname').focus(); }, 60);
+  $('#bcancel').onclick = close;
+  $('#bsave').onclick = function(){ save(false); };
+  $('#bname').addEventListener('keydown', function(ev){ if(ev.key==='Enter') save(false); });
+  function save(force){
+    var name=$('#bname').value.trim(); if(!name){ $('#bname').focus(); return; }
+    var staff=$('#bstaff').value.trim(); ls('belegung-staff', staff);
+    busy(true);
+    call('addBooking',[PIN,{date:DAY, room:room, start:s, end:e, name:name, staff:staff, weekly:$('#bweek').checked, force:force, actor:ME}], function(r){
+      busy(false);
+      if(r && r.warning){
+        $('#bwarn').innerHTML='<div class="warn">⚠ '+esc(r.warning)+'</div>';
+        $('#bsave').textContent='Trotzdem eintragen'; $('#bsave').onclick=function(){ save(true); };
+        return;
+      }
+      if(r && r.error){ $('#bwarn').innerHTML='<div class="warn">'+esc(r.error)+'</div>'; load(); return; }
+      close(); toast('✓ Eingetragen'); load();
+    }, function(m){ if(/PIN/.test(m)){ close(); $('#logout').click(); } else toast('⚠ '+m); });
+  }
+}
+function openBooked(id){
+  var b=null; for(var i=0;i<DATA.bookings.length;i++) if(DATA.bookings[i].id===id) b=DATA.bookings[i];
+  if(!b) return;
+  $('#sheet').innerHTML =
+    '<h3>'+esc(b.name)+'</h3><p class="sub">'+esc(roomName(b.room))+' · '+dayLabel()+' · '+b.start+' – '+b.end+'</p>'+
+    (b.staff?'<p style="margin:4px 0">Eingetragen von: <b>'+esc(b.staff)+'</b></p>':'')+
+    (b.weekly?'<div class="warn">↻ Fester Slot – gilt jede Woche. Löschen entfernt ihn für alle Wochen.</div>':'')+
+    '<div class="row"><button class="btn gray" id="bcancel">Schließen</button><button class="btn red" id="bdel">'+(b.weekly?'Fester Slot löschen':'Löschen')+'</button></div>';
+  $('#modal').classList.add('on');
+  $('#bcancel').onclick = close;
+  $('#bdel').onclick = function(){
+    busy(true);
+    call('deleteBooking',[PIN,id,ME],function(){ busy(false); close(); toast('Gelöscht'); load(); });
+  };
+}
+function close(){ $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', function(e){ if(e.target.id==='modal') close(); });
+
+document.addEventListener('click', function(e){
+  var t = e.target.closest ? e.target.closest('button') : null; if(!t) return;
+  if(t.getAttribute('data-day')){ DAY=t.getAttribute('data-day'); renderDays(); DATA=null; render(); load(); }
+  else if(t.getAttribute('data-area')){ AREA=t.getAttribute('data-area'); ls('belegung-area',AREA); render(); }
+  else if(t.getAttribute('data-room')){ openBook(t.getAttribute('data-room'), t.getAttribute('data-start'), t.getAttribute('data-end')); }
+  else if(t.getAttribute('data-b')){ openBooked(t.getAttribute('data-b')); }
+});
+$('#reload').onclick = function(){ load(); toast('Aktualisiert'); };
+
+var HIST = [], HF = 'all';
+$('#history').onclick = function(){
+  $('#sheet').innerHTML = '<h3>🕘 Verlauf</h3><p class="sub">Wer hat wann was geändert (letzte 150 Einträge)</p><div id="hlist" class="empty">Lade …</div>'+
+    '<div class="row" style="grid-template-columns:1fr"><button class="btn gray" id="bcancel">Schließen</button></div>';
+  $('#modal').classList.add('on'); $('#bcancel').onclick = close;
+  call('getHistory',[PIN,150],function(list){ HIST = list||[]; HF='all'; renderHist(); });
+};
+function renderHist(){
+  var whos = []; HIST.forEach(function(h){ if(h.who && whos.indexOf(h.who)<0) whos.push(h.who); });
+  var f = '<div class="hfilter"><button data-hf="all" class="'+(HF==='all'?'on':'')+'">Alle</button>'+
+    whos.map(function(w){ return '<button data-hf="'+esc(w)+'" class="'+(HF===w?'on':'')+'">'+esc(w)+'</button>'; }).join('')+'</div>';
+  var rows = HIST.filter(function(h){ return HF==='all' || h.who===HF; });
+  var el = $('#hlist'); if(!el) return;
+  el.className = '';
+  el.innerHTML = (HIST.length ? f : '') + (rows.length ? rows.map(function(h){
+    var dp = (h.date||'').split('-'), dl = dp.length===3 ? (+dp[2])+'.'+(+dp[1])+'.' : h.date;
+    var ap = (h.at||'').split(' '), at = ap.length===2 ? (function(){ var q=ap[0].split('-'); return (+q[2])+'.'+(+q[1])+'. '+ap[1].slice(0,5); })() : h.at;
+    return '<div class="hist"><div class="top"><span><span class="who">'+esc(h.who)+'</span> · <span class="'+(h.action==='Gelöscht'?'del':'add')+'">'+esc(h.action)+'</span></span><span class="at">'+esc(at)+'</span></div>'+
+      (h.room ? '<div>'+esc(h.name)+' – '+esc(h.room)+', '+esc(dl)+' '+esc(h.slot)+'</div>' : '')+(h.details?'<div class="det">'+esc(h.details)+'</div>':'')+'</div>';
+  }).join('') : '<div class="empty">Noch keine Einträge.</div>');
+  el.querySelectorAll('[data-hf]').forEach(function(b){ b.onclick=function(){ HF=b.getAttribute('data-hf'); renderHist(); }; });
+}
+/* ---------- Verwaltung (nur Admin) ---------- */
+var ADM = null, ATAB = 'set', TAREA = 'Chill', ODAYS = ['Mo','Di','Mi','Do','Fr','Sa'];
+var ANAMES = {Chill:'🛋️ Chillräume', Beamer:'📽️ Beamerraum', PC:'💻 PCs'};
+$('#admin').onclick = function(){
+  $('#sheet').innerHTML = '<h3>⚙️ Verwaltung</h3><p class="sub">Nur mit Admin-Code sichtbar</p>'+
+    '<div class="admtabs"><button data-at="set">Einstellungen</button><button data-at="times">Zeiten</button><button data-at="sat">Samstage</button></div><div id="abody" class="empty">Lade …</div>';
+  $('#modal').classList.add('on');
+  $('#sheet').querySelectorAll('[data-at]').forEach(function(b){ b.onclick=function(){ ATAB=b.getAttribute('data-at'); renderAdmin(); }; });
+  call('getAdmin',[PIN],function(d){ ADM=d; ADM.times=ADM.times.map(function(t){ return {area:t.area, day:t.day, start:t.start, end:t.end}; }); renderAdmin(); },
+    function(m){ $('#abody').textContent='⚠ '+m; });
+};
+function renderAdmin(){
+  $('#sheet').querySelectorAll('[data-at]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-at')===ATAB); });
+  var el=$('#abody'); if(!el||!ADM) return; el.className='';
+  if(ATAB==='set'){
+    var s=ADM.settings;
+    el.innerHTML =
+      '<label>Name des Hauses</label><input type="text" id="s_house" maxlength="60" value="'+esc(s.house)+'">'+
+      '<label>Hinweis unten auf dem TV</label><input type="text" id="s_hint" maxlength="120" value="'+esc(s.hint)+'">'+
+      '<label>Chillräume & Beamerraum: max. Slots pro Person und Woche</label><input type="number" id="s_max" min="0" max="20" value="'+esc(s.chillMax)+'">'+
+      '<p class="note">0 = keine Begrenzung. Ehrenamtliche sehen eine Warnung, können aber „Trotzdem eintragen“.</p>'+
+      '<label class="ck"><input type="checkbox" id="s_hist" '+(s.histAll?'checked':'')+'> Verlauf auch für Ehrenamtliche sichtbar</label>'+
+      '<label>PIN für Mitarbeitende/Ehrenamtliche</label><input type="text" id="s_pin" maxlength="20" autocomplete="off" value="'+esc(s.pin)+'">'+
+      '<p class="note">Wird die PIN geändert, müssen sich alle anderen Geräte neu anmelden.</p>'+
+      '<label>Dein Admin-Code</label><input type="text" id="s_admin" maxlength="20" autocomplete="off" value="'+esc(s.adminPin)+'">'+
+      '<div id="awarn"></div>'+
+      '<div class="row"><button class="btn gray" id="acancel">Schließen</button><button class="btn" id="asave">Speichern</button></div>';
+    $('#acancel').onclick=close;
+    $('#asave').onclick=function(){
+      var n={house:$('#s_house').value, hint:$('#s_hint').value, chillMax:$('#s_max').value, histAll:$('#s_hist').checked, pin:$('#s_pin').value.trim(), adminPin:$('#s_admin').value.trim()};
+      busy(true);
+      call('saveSettings',[PIN,n,ME],function(){
+        busy(false); PIN=n.adminPin; ls('belegung-pin',PIN); ADM.settings=n; close(); toast('✓ Einstellungen gespeichert'); load();
+      },function(m){ $('#awarn').innerHTML='<div class="warn">'+esc(m)+'</div>'; });
+    };
+  } else if(ATAB==='sat'){
+    var sats=[], d0=new Date(); d0.setDate(d0.getDate()+((6-d0.getDay()+7)%7));
+    for(var i=0;i<12;i++){ var x=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+7*i); sats.push(ymd(x)); }
+    ADM.satDates.forEach(function(d){ if(sats.indexOf(d)<0 && d>=ymd(new Date())) sats.push(d); }); sats.sort();
+    el.innerHTML =
+      '<p class="note" style="margin-top:4px">Tippe die Samstage an, an denen das Haus geöffnet hat. Nur dann erscheinen dort die Samstags-Slots.</p>'+
+      '<div class="hfilter" style="margin:10px 0">'+sats.map(function(d){ var p=d.split('-');
+        return '<button data-sat="'+d+'" class="'+(ADM.satDates.indexOf(d)>=0?'on':'')+'">'+(ADM.satDates.indexOf(d)>=0?'✓ ':'')+'Sa '+(+p[2])+'.'+(+p[1])+'.</button>'; }).join('')+'</div>'+
+      '<label>Gilt für</label>'+['Chill','Beamer','PC'].map(function(a){
+        return '<label class="ck" style="margin-top:6px"><input type="checkbox" data-sa="'+a+'" '+(ADM.satAreas.indexOf(a)>=0?'checked':'')+'> '+ANAMES[a]+'</label>'; }).join('')+
+      '<p class="note">Nicht angehakte Bereiche haben ihre Samstags-Slots jede Woche. Die Uhrzeiten selbst legst du unter „Zeiten“ → Sa fest.</p>'+
+      '<div id="awarn"></div>'+
+      '<div class="row"><button class="btn gray" id="acancel">Schließen</button><button class="btn" id="asave">Speichern</button></div>';
+    el.querySelectorAll('[data-sat]').forEach(function(b){ b.onclick=function(){
+      var d=b.getAttribute('data-sat'), i=ADM.satDates.indexOf(d); if(i>=0) ADM.satDates.splice(i,1); else ADM.satDates.push(d); renderAdmin(); }; });
+    el.querySelectorAll('[data-sa]').forEach(function(c){ c.onchange=function(){
+      var a=c.getAttribute('data-sa'), i=ADM.satAreas.indexOf(a); if(c.checked && i<0) ADM.satAreas.push(a); if(!c.checked && i>=0) ADM.satAreas.splice(i,1); }; });
+    $('#acancel').onclick=close;
+    $('#asave').onclick=function(){
+      busy(true);
+      call('saveSaturdays',[PIN,ADM.satDates,ADM.satAreas,ME],function(){ busy(false); close(); toast('✓ Samstage gespeichert'); load(); },
+        function(m){ $('#awarn').innerHTML='<div class="warn">'+esc(m)+'</div>'; });
+    };
+  } else {
+    el.innerHTML = '<div class="achips">'+['Chill','Beamer','PC'].map(function(a){ return '<button data-ta="'+a+'" class="'+(a===TAREA?'on':'')+'">'+ANAMES[a]+'</button>'; }).join('')+'</div>'+
+      ODAYS.map(function(d){
+        var rows=ADM.times.map(function(t,i){ return {t:t,i:i}; }).filter(function(x){ return x.t.area===TAREA && x.t.day===d; })
+          .sort(function(a,b){ return a.t.start<b.t.start?-1:1; });
+        return '<div class="tday"><b>'+d+(rows.length?'':' <span style="color:var(--muted);font-weight:400">· geschlossen</span>')+'</b>'+
+          rows.map(function(x){ var bad = !x.t.start || !x.t.end || x.t.start>=x.t.end;
+            return '<div class="trow'+(bad?' bad':'')+'"><input type="time" data-ti="'+x.i+'" data-k="start" value="'+esc(x.t.start)+'"><span>–</span><input type="time" data-ti="'+x.i+'" data-k="end" value="'+esc(x.t.end)+'"><button class="x" data-del="'+x.i+'">✕</button></div>';
+          }).join('')+
+          '<button class="addslot" data-add="'+d+'">+ Slot</button></div>';
+      }).join('')+
+      '<p class="note">Gilt für alle Wochen. Buchungen zu gelöschten oder verschobenen Startzeiten werden danach nicht mehr angezeigt.</p>'+
+      '<div id="awarn"></div>'+
+      '<div class="row"><button class="btn gray" id="acancel">Schließen</button><button class="btn" id="asave">Alle Zeiten speichern</button></div>';
+    el.querySelectorAll('[data-ta]').forEach(function(b){ b.onclick=function(){ TAREA=b.getAttribute('data-ta'); renderAdmin(); }; });
+    el.querySelectorAll('[data-ti]').forEach(function(inp){ inp.onchange=function(){ ADM.times[+inp.getAttribute('data-ti')][inp.getAttribute('data-k')]=inp.value; renderAdmin(); }; });
+    el.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ ADM.times.splice(+b.getAttribute('data-del'),1); renderAdmin(); }; });
+    el.querySelectorAll('[data-add]').forEach(function(b){ b.onclick=function(){
+      var d=b.getAttribute('data-add'), last='';
+      ADM.times.forEach(function(t){ if(t.area===TAREA && t.day===d && t.end>last) last=t.end; });
+      var st = last || '14:00', p=st.split(':'), m=Math.min(+p[0]*60+(+p[1])+(TAREA==='Beamer'?90:60), 23*60+59);
+      ADM.times.push({area:TAREA, day:d, start:st, end:pad(Math.floor(m/60))+':'+pad(m%60)}); renderAdmin();
+    }; });
+    $('#acancel').onclick=close;
+    $('#asave').onclick=function(){
+      busy(true);
+      call('saveTimes',[PIN,ADM.times,ME],function(){ busy(false); close(); toast('✓ Zeiten gespeichert'); load(); },
+        function(m){ $('#awarn').innerHTML='<div class="warn">'+esc(m)+'</div>'; });
+    };
+  }
+}
+
+setInterval(function(){ if(PIN && !$('#modal').classList.contains('on')) load(); }, 30000);
+
+/* ---------- Start ---------- */
+var saved = ls('belegung-pin');
+if(saved) tryPin(saved, true); else $('#pinview').style.display='block';
 </script>
 </body>
 </html>
