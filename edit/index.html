@@ -43,6 +43,30 @@
   .cell.free{background:#ebfbee;border:1px dashed #8ce99a}
   .cell.free .n{color:var(--free)}
   .cell.taken{background:#edf2ff;border:1px solid #bac8ff}
+  .cell.ok{background:#d3f9d8;border:2px solid #69db7c}
+  .cell.bad{background:#ffe3e3;border:2px solid #ff8787}
+  .cell.todo{border:2px dashed #fab005}
+  .cell .s.okt{color:#2b8a3e;font-weight:700}
+  .cell .s.badt{color:#c92a2a;font-weight:700}
+  .cell .s.todot{color:#b07a00;font-weight:700}
+  .chk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  .chk button{padding:14px 8px;border-radius:12px;font-weight:800;font-size:1rem;border:2px solid transparent}
+  .chk .cok{background:#d3f9d8;color:#2b8a3e}
+  .chk .cbad{background:#ffe3e3;color:#c92a2a}
+  .chk .cok.on{border-color:#2b8a3e}
+  .chk .cbad.on{border-color:#c92a2a}
+  .chkbox{background:#f8f9fa;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+  .chkbox b{font-size:.95rem}
+  .ptable{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:6px}
+  .ptable th{text-align:left;color:var(--muted);font-size:.75rem;font-weight:700;padding:4px}
+  .ptable td{padding:6px 4px;border-top:1px solid var(--line)}
+  .ptable tr.sel td{background:#edf2ff}
+  .ptable .n{text-align:center}
+  .pill{display:inline-block;border-radius:999px;padding:1px 8px;font-weight:800;font-size:.78rem}
+  .pill.ok{background:#d3f9d8;color:#2b8a3e}.pill.bad{background:#ffe3e3;color:#c92a2a}.pill.open{background:#fff3bf;color:#8a5a00}
+  .pday{font-weight:800;margin:14px 0 4px;color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.03em}
+  .pent{border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.9rem}
+  .pent.ok{border-left-color:#51cf66}.pent.bad{border-left-color:#ff6b6b;background:#fff5f5}.pent.open{border-left-color:#fcc419}
   .empty{color:var(--muted);text-align:center;padding:30px 10px}
   /* PIN */
   .pin{max-width:360px;margin:12vh auto 0;background:var(--card);border-radius:18px;padding:24px;border:1px solid var(--line);text-align:center}
@@ -194,7 +218,8 @@ $('#logout').onclick = function(){ ls('belegung-pin',null); ls('belegung-me',nul
 /* ---------- Tage ---------- */
 function dayList(){
   var out=[], d=new Date();
-  for(var i=0; out.length<8 && i<14; i++){
+  for(var j=1;j<4;j++){ var y=new Date(d.getFullYear(), d.getMonth(), d.getDate()-j); if(y.getDay()!==0){ out.push(y); break; } } // letzter Öffnungstag (zum Nachtragen der Kontrolle)
+  for(var i=0; out.length<9 && i<14; i++){
     var x=new Date(d.getFullYear(), d.getMonth(), d.getDate()+i);
     if(x.getDay()===0) continue; // Sonntag geschlossen
     out.push(x);
@@ -204,13 +229,14 @@ function dayList(){
 function renderDays(){
   var today=ymd(new Date());
   $('#days').innerHTML = dayList().map(function(x){
-    var k=ymd(x), lab = k===today ? 'Heute' : WD[x.getDay()];
+    var k=ymd(x), lab = k===today ? 'Heute' : (k<today ? (new Date(Date.now()-864e5).getDate()===x.getDate() ? 'Gestern' : WD[x.getDay()]) : WD[x.getDay()]);
     return '<button class="day '+(k===DAY?'on':'')+'" data-day="'+k+'"><b>'+lab+'</b><small>'+x.getDate()+'.'+(x.getMonth()+1)+'.</small></button>';
   }).join('');
 }
 
 function start(){
-  var list = dayList(); DAY = DAY || ymd(list[0]);
+  var list = dayList(), t = ymd(new Date());
+  if(!DAY){ for(var i=0;i<list.length;i++){ if(ymd(list[i])>=t){ DAY=ymd(list[i]); break; } } }
   AREA = ls('belegung-area') || 'Chill';
   renderDays(); load();
 }
@@ -231,12 +257,21 @@ function render(){
     var cls = !isToday ? '' : (now>=s.start && now<s.end ? 'now' : (now>=s.end ? 'past' : ''));
     var cells = rooms.map(function(r){
       var b = find(r.id, s.start);
-      if(b) return '<button class="cell taken" data-b="'+esc(b.id)+'"><span class="r">'+esc(r.name)+'</span><span class="n">'+esc(b.name)+'</span><span class="s">'+(b.weekly?'↻ jede Woche · ':'')+(b.staff?esc(b.staff):'')+'</span></button>';
+      if(b){
+        var started = startedSlot(s.start), c=b.check, cc='', st='';
+        if(c && c.status==='ok'){ cc=' ok'; st='<span class="s okt">✓ ordentlich</span>'; }
+        else if(c && c.status==='bad'){ cc=' bad'; st='<span class="s badt">✗ nicht ordentlich</span>'; }
+        else if(started && (DAY<ymd(new Date()) || now>=s.end)){ cc=' todo'; st='<span class="s todot">• Raum prüfen</span>'; }
+        else st='<span class="s">'+(b.weekly?'↻ jede Woche · ':'')+(b.staff?esc(b.staff):'')+'</span>';
+        return '<button class="cell taken'+cc+'" data-b="'+esc(b.id)+'"><span class="r">'+esc(r.name)+'</span><span class="n">'+esc(b.name)+'</span>'+st+'</button>';
+      }
+      if(DAY<ymd(new Date())) return '<div class="cell" style="background:#f8f9fa;border:1px solid var(--line)"><span class="r">'+esc(r.name)+'</span><span class="n" style="color:var(--muted)">–</span></div>';
       return '<button class="cell free" data-room="'+r.id+'" data-start="'+s.start+'" data-end="'+s.end+'"><span class="r">'+esc(r.name)+'</span><span class="n">+ frei</span></button>';
     }).join('');
     return '<div class="slot '+cls+'"><h3><span>'+s.start+' – '+s.end+'</span>'+(cls==='now'?'<em>jetzt</em>':'')+'</h3><div class="cells '+(AREA==='PC'?'pc':'')+'" style="grid-template-columns:repeat('+Math.min(3,rooms.length)+',1fr)">'+cells+'</div></div>';
   }).join('');
 }
+function startedSlot(start){ var t=ymd(new Date()); return DAY<t || (DAY===t && hm(new Date())>=start); }
 function find(room, start){
   for(var i=0;i<DATA.bookings.length;i++){ var x=DATA.bookings[i]; if(x.room===room && x.start===start) return x; }
   return null;
@@ -281,11 +316,27 @@ function openBooked(id){
   $('#sheet').innerHTML =
     '<h3>'+esc(b.name)+'</h3><p class="sub">'+esc(roomName(b.room))+' · '+dayLabel()+' · '+b.start+' – '+b.end+'</p>'+
     (b.staff?'<p style="margin:4px 0">Eingetragen von: <b>'+esc(b.staff)+'</b></p>':'')+
-    (b.weekly?'<div class="warn">↻ Fester Slot – gilt jede Woche. Löschen entfernt ihn für alle Wochen.</div>':'')+
-    '<div class="row"><button class="btn gray" id="bcancel">Schließen</button><button class="btn red" id="bdel">'+(b.weekly?'Fester Slot löschen':'Löschen')+'</button></div>';
+    (startedSlot(b.start) ?
+      '<div class="chkbox"><b>Raum nach der Nutzung</b>'+
+      '<div class="chk"><button class="cok'+(b.check&&b.check.status==='ok'?' on':'')+'" data-chk="ok">✓ Ordentlich</button>'+
+      '<button class="cbad'+(b.check&&b.check.status==='bad'?' on':'')+'" data-chk="bad">✗ Nicht ordentlich</button></div>'+
+      '<label>Notiz (optional, z. B. was war)</label><input type="text" id="cnote" maxlength="200" value="'+esc(b.check?b.check.note:'')+'" placeholder="z. B. Müll liegen gelassen">'+
+      (b.check?'<p class="note">Markiert von '+esc(b.check.by)+' · <a href="#" id="cdel" style="color:var(--bad)">Markierung entfernen</a></p>':'')+
+      '</div>' : '')+
+    (b.weekly?'<div class="warn">↻ Fester Slot – gilt jede Woche. Löschen beendet ihn ab heute (vergangene Nutzungen bleiben im Protokoll).</div>':'')+
+    ((ROLE==='admin' || b.weekly || DAY>=ymd(new Date()))
+      ? '<div class="row"><button class="btn gray" id="bcancel">Schließen</button><button class="btn red" id="bdel">'+(b.weekly?'Fester Slot löschen':'Löschen')+'</button></div>'
+      : '<div class="row" style="grid-template-columns:1fr"><button class="btn gray" id="bcancel">Schließen</button></div>');
   $('#modal').classList.add('on');
   $('#bcancel').onclick = close;
-  $('#bdel').onclick = function(){
+  function sendCheck(status){
+    busy(true);
+    call('setCheck',[PIN,{date:DAY, room:b.room, start:b.start, end:b.end, name:b.name, status:status, note:($('#cnote')||{}).value||''},ME],
+      function(){ busy(false); close(); toast(status==='ok'?'✓ Als ordentlich markiert':status==='bad'?'✗ Als nicht ordentlich markiert':'Markierung entfernt'); load(); });
+  }
+  $('#sheet').querySelectorAll('[data-chk]').forEach(function(x){ x.onclick=function(){ sendCheck(x.getAttribute('data-chk')); }; });
+  if($('#cdel')) $('#cdel').onclick=function(ev){ ev.preventDefault(); sendCheck(''); };
+  if($('#bdel')) $('#bdel').onclick = function(){
     busy(true);
     call('deleteBooking',[PIN,id,ME],function(){ busy(false); close(); toast('Gelöscht'); load(); });
   };
@@ -325,11 +376,13 @@ function renderHist(){
   el.querySelectorAll('[data-hf]').forEach(function(b){ b.onclick=function(){ HF=b.getAttribute('data-hf'); renderHist(); }; });
 }
 /* ---------- Verwaltung (nur Admin) ---------- */
+var PROT = null, PF = 'all', PSEL = '';
 var ADM = null, ATAB = 'set', TAREA = 'Chill', ODAYS = ['Mo','Di','Mi','Do','Fr','Sa'];
 var ANAMES = {Chill:'🛋️ Chillräume', Beamer:'📽️ Beamerraum', PC:'💻 PCs'};
 $('#admin').onclick = function(){
+  PROT = null;
   $('#sheet').innerHTML = '<h3>⚙️ Verwaltung</h3><p class="sub">Nur mit Admin-Code sichtbar</p>'+
-    '<div class="admtabs"><button data-at="set">Einstellungen</button><button data-at="times">Zeiten</button><button data-at="sat">Samstage</button></div><div id="abody" class="empty">Lade …</div>';
+    '<div class="admtabs"><button data-at="set">Einstellungen</button><button data-at="times">Zeiten</button><button data-at="sat">Samstage</button><button data-at="prot">Protokoll</button></div><div id="abody" class="empty">Lade …</div>';
   $('#modal').classList.add('on');
   $('#sheet').querySelectorAll('[data-at]').forEach(function(b){ b.onclick=function(){ ATAB=b.getAttribute('data-at'); renderAdmin(); }; });
   call('getAdmin',[PIN],function(d){ ADM=d; ADM.times=ADM.times.map(function(t){ return {area:t.area, day:t.day, start:t.start, end:t.end}; }); renderAdmin(); },
@@ -359,6 +412,33 @@ function renderAdmin(){
         busy(false); PIN=n.adminPin; ls('belegung-pin',PIN); ADM.settings=n; close(); toast('✓ Einstellungen gespeichert'); load();
       },function(m){ $('#awarn').innerHTML='<div class="warn">'+esc(m)+'</div>'; });
     };
+  } else if(ATAB==='prot'){
+    if(!PROT){ el.className='empty'; el.textContent='Lade Protokoll …';
+      call('getProtocol',[PIN,14],function(p){ PROT=p; if(ATAB==='prot') renderAdmin(); },function(m){ el.textContent='⚠ '+m; }); return; }
+    var fd=function(d){ var q=d.split('-'), x=new Date(+q[0],+q[1]-1,+q[2]); return WD[x.getDay()]+', '+x.getDate()+'.'+(x.getMonth()+1)+'.'; };
+    var cnt={ok:0,bad:0,open:0}; PROT.entries.forEach(function(e){ cnt[e.status]++; });
+    var has=function(e){ return !PSEL || e.names.toLowerCase().split(/\s*(?:,|\+|&|\/|\bund\b)\s*/).indexOf(PSEL.toLowerCase())>=0; };
+    var list=PROT.entries.filter(function(e){ return has(e) && (PF==='all' || e.status===PF); });
+    var html='<p class="note" style="margin-top:4px">Nutzung der letzten 14 Tage ('+fd(PROT.from)+' – '+fd(PROT.to)+')</p>'+
+      '<p style="margin:8px 0"><span class="pill ok">✓ '+cnt.ok+'</span> <span class="pill bad">✗ '+cnt.bad+'</span> <span class="pill open">? '+cnt.open+' nicht geprüft</span></p>'+
+      '<label>Personen <small style="font-weight:400">(antippen = nur diese Person)</small></label>'+
+      (PROT.persons.length ? '<table class="ptable"><tr><th>Name</th><th class="n">Nutzungen</th><th class="n">✓</th><th class="n">✗</th><th class="n">?</th></tr>'+
+        PROT.persons.map(function(p){ return '<tr data-ps="'+esc(p.name)+'" class="'+(PSEL===p.name?'sel':'')+'" style="cursor:pointer"><td><b>'+esc(p.name)+'</b></td><td class="n">'+p.uses+'</td><td class="n">'+(p.ok||'')+'</td><td class="n">'+(p.bad?'<span class="pill bad">'+p.bad+'</span>':'')+'</td><td class="n">'+(p.open||'')+'</td></tr>'; }).join('')+'</table>'
+        : '<div class="empty">Keine Nutzungen in diesem Zeitraum.</div>')+
+      '<div class="hfilter" style="margin-top:14px">'+[['all','Alle'],['bad','✗ Nicht ordentlich'],['open','? Nicht geprüft'],['ok','✓ Ordentlich']].map(function(f){ return '<button data-pf="'+f[0]+'" class="'+(PF===f[0]?'on':'')+'">'+f[1]+'</button>'; }).join('')+
+      (PSEL?'<button data-ps="">✕ '+esc(PSEL)+'</button>':'')+'</div>';
+    var lastD='';
+    html += list.length ? list.map(function(e){
+      var h=''; if(e.date!==lastD){ lastD=e.date; h='<div class="pday">'+fd(e.date)+'</div>'; }
+      return h+'<div class="pent '+e.status+'"><div style="display:flex;justify-content:space-between;gap:6px"><b>'+esc(e.names)+'</b><span class="pill '+e.status+'">'+(e.status==='ok'?'✓ ordentlich':e.status==='bad'?'✗ nicht ordentlich':'? nicht geprüft')+'</span></div>'+
+        '<div style="color:var(--muted)">'+esc(e.roomName)+' · '+esc(e.start)+'–'+esc(e.end)+(e.by?' · geprüft von '+esc(e.by):'')+'</div>'+(e.note?'<div>📝 '+esc(e.note)+'</div>':'')+'</div>';
+    }).join('') : '<div class="empty">Keine Einträge für diese Auswahl.</div>';
+    html += '<div class="row"><button class="btn gray" id="acancel">Schließen</button><button class="btn" id="areload">↻ Neu laden</button></div>';
+    el.innerHTML=html;
+    el.querySelectorAll('[data-ps]').forEach(function(x){ x.onclick=function(){ var v=x.getAttribute('data-ps'); PSEL = (v===PSEL? '' : v); renderAdmin(); }; });
+    el.querySelectorAll('[data-pf]').forEach(function(x){ x.onclick=function(){ PF=x.getAttribute('data-pf'); renderAdmin(); }; });
+    $('#acancel').onclick=close;
+    $('#areload').onclick=function(){ PROT=null; renderAdmin(); };
   } else if(ATAB==='sat'){
     var sats=[], d0=new Date(); d0.setDate(d0.getDate()+((6-d0.getDay()+7)%7));
     for(var i=0;i<12;i++){ var x=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+7*i); sats.push(ymd(x)); }
