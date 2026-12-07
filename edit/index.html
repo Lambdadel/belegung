@@ -116,6 +116,17 @@
   .addslot{background:#ebfbee;color:var(--free);border-radius:8px;padding:6px 10px;font-weight:700;font-size:.85rem;margin-top:4px}
   .badge{background:#7048e8;color:#fff;border-radius:999px;padding:2px 8px;font-size:.72rem;font-weight:800;margin-left:6px;vertical-align:middle}
   .note{color:var(--muted);font-size:.82rem;margin:6px 0 0}
+  .ban{border:1px solid #ffc9c9;border-left:5px solid #fa5252;background:#fff5f5;border-radius:12px;padding:10px 12px;margin:8px 0;text-align:left;width:100%;display:block}
+  .ban.up{border-color:#ffe066;border-left-color:#fcc419;background:#fff9db}
+  .ban.old{border-color:var(--line);border-left-color:#ced4da;background:#f8f9fa;color:var(--muted)}
+  .ban .bn{font-weight:800;font-size:1.05rem}
+  .ban .bt{font-size:.85rem;color:var(--muted);margin-top:2px}
+  .chipa{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:700;margin-right:4px;background:#fff;border:1px solid #ffa8a8;color:#c92a2a}
+  .bsec{font-weight:800;margin:16px 0 4px;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+  .sheet input[type=date]{width:100%;padding:10px;border-radius:10px;border:2px solid var(--line);font-size:1rem;background:#fff}
+  .dur{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .dur button{background:#f1f3f5;border-radius:999px;padding:6px 12px;font-weight:700;font-size:.85rem}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .foot{color:var(--muted);font-size:.82rem;text-align:center;margin-top:18px}
 </style>
 </head>
@@ -135,7 +146,8 @@
     <h1>📋 Belegung<span class="badge" id="adminbadge" style="display:none">Admin</span></h1>
     <div style="display:flex;gap:6px">
       <button class="ghost" id="admin" style="display:none">⚙️</button>
-      <button class="ghost" id="history">🕘 Verlauf</button>
+      <button class="ghost" id="bans">🚫 Verbote</button>
+      <button class="ghost" id="history">🕘</button>
       <button class="ghost" id="reload">↻</button>
       <button class="ghost" id="mebtn">👤 <span id="mename"></span></button>
     </div>
@@ -239,6 +251,7 @@ function start(){
   if(!DAY){ for(var i=0;i<list.length;i++){ if(ymd(list[i])>=t){ DAY=ymd(list[i]); break; } } }
   AREA = ls('belegung-area') || 'Chill';
   renderDays(); load();
+  if(/verbot/i.test(location.hash)) openBans();
 }
 function load(){
   call('getDay',[DAY],function(d){ DATA=d; render(); });
@@ -375,6 +388,64 @@ function renderHist(){
   }).join('') : '<div class="empty">Noch keine Einträge.</div>');
   el.querySelectorAll('[data-hf]').forEach(function(b){ b.onclick=function(){ HF=b.getAttribute('data-hf'); renderHist(); }; });
 }
+/* ---------- Verbotsliste (alle sehen, Admins bearbeiten) ---------- */
+var AN = {Chill:'Chillräume', Beamer:'Beamerraum', PC:'PCs'};
+function fdate(d){ if(!d) return ''; var q=d.split('-'), x=new Date(+q[0],+q[1]-1,+q[2]); return WD[x.getDay()]+', '+x.getDate()+'.'+(x.getMonth()+1)+'.'+(x.getFullYear()!==new Date().getFullYear()?x.getFullYear():''); }
+var BANS = null;
+$('#bans').onclick = function(){ openBans(); };
+function openBans(){
+  $('#sheet').innerHTML = '<h3>🚫 Verbotsliste</h3><p class="sub">Wer gerade nicht buchen darf</p><div id="blist" class="empty">Lade …</div>';
+  $('#modal').classList.add('on');
+  call('getBans',[PIN],function(r){ BANS=r; renderBans(); },function(m){ $('#blist').textContent='⚠ '+m; });
+}
+function banCard(b, cls, i){
+  return '<button class="ban '+cls+'" '+(ROLE==='admin'?'data-ban="'+i+'"':'')+'><div class="bn">'+esc(b.name)+'</div>'+
+    '<div style="margin-top:4px">'+b.areas.map(function(a){ return '<span class="chipa">'+AN[a]+'</span>'; }).join('')+'</div>'+
+    '<div class="bt">'+(cls==='up'?'ab '+fdate(b.from)+' · ':'')+(b.until?'bis einschließlich '+fdate(b.until):'unbefristet')+'</div>'+
+    (b.reason?'<div class="bt">Grund: '+esc(b.reason)+'</div>':'')+'</button>';
+}
+function renderBans(){
+  var el=$('#blist'); if(!el||!BANS) return; el.className='';
+  var all=[], html='';
+  var sec=function(title, list, cls){ if(!list.length) return ''; return '<div class="bsec">'+title+'</div>'+list.map(function(b){ all.push(b); return banCard(b, cls, all.length-1); }).join(''); };
+  html += BANS.active.length ? sec('Aktuell gesperrt ('+BANS.active.length+')', BANS.active, '') : '<div class="empty">Zurzeit gibt es keine Verbote. 🎉</div>';
+  html += sec('Demnächst', BANS.upcoming, 'up');
+  html += sec('Abgelaufen (letzte 30 Tage)', BANS.expired, 'old');
+  html += ROLE==='admin' ? '<p class="note">Zum Ändern oder Aufheben ein Verbot antippen.</p><div class="row"><button class="btn gray" id="bcancel">Schließen</button><button class="btn red" id="bnew">+ Verbot</button></div>'
+                         : '<div class="row" style="grid-template-columns:1fr"><button class="btn gray" id="bcancel">Schließen</button></div>';
+  el.innerHTML = html;
+  $('#bcancel').onclick=close;
+  if($('#bnew')) $('#bnew').onclick=function(){ banForm({}); };
+  el.querySelectorAll('[data-ban]').forEach(function(x){ x.onclick=function(){ banForm(all[+x.getAttribute('data-ban')]); }; });
+}
+function addDays(ymdS, n){ var q=ymdS.split('-'), x=new Date(+q[0],+q[1]-1,+q[2]+n); return ymd(x); }
+function banForm(b){
+  var today=ymd(new Date()), areas=b.areas||['Chill','Beamer','PC'];
+  $('#sheet').innerHTML = '<h3>'+(b.id?'Verbot ändern':'Neues Verbot')+'</h3><p class="sub">Gilt beim Eintragen in die Belegung</p>'+
+    '<label>Name (eine Person)</label><input type="text" id="bn_name" maxlength="40" value="'+esc(b.name||'')+'" placeholder="z. B. Sina">'+
+    '<label>Gilt für</label>'+['Chill','Beamer','PC'].map(function(a){ return '<label class="ck" style="margin-top:6px"><input type="checkbox" data-ba="'+a+'" '+(areas.indexOf(a)>=0?'checked':'')+'> '+AN[a]+'</label>'; }).join('')+
+    '<div class="two"><div><label>Von</label><input type="date" id="bn_from" value="'+esc(b.from||today)+'"></div>'+
+    '<div><label>Bis einschließlich</label><input type="date" id="bn_until" value="'+esc(b.until||'')+'"></div></div>'+
+    '<div class="dur"><button data-d="6">1 Woche</button><button data-d="13">2 Wochen</button><button data-d="27">4 Wochen</button><button data-d="0">unbefristet</button></div>'+
+    '<label>Grund (für alle sichtbar)</label><input type="text" id="bn_reason" maxlength="200" value="'+esc(b.reason||'')+'" placeholder="z. B. Chillraum mehrfach unordentlich">'+
+    '<div id="bwarn"></div>'+
+    '<div class="row"><button class="btn gray" id="bback">Zurück</button><button class="btn" id="bsave">Speichern</button></div>'+
+    (b.id?'<div class="row" style="grid-template-columns:1fr;margin-top:10px"><button class="btn red" id="bdelban">Verbot aufheben</button></div>':'');
+  $('#modal').classList.add('on');
+  $('#sheet').querySelectorAll('[data-d]').forEach(function(x){ x.onclick=function(){ var d=+x.getAttribute('data-d'); $('#bn_until').value = d ? addDays($('#bn_from').value||today, d) : ''; }; });
+  $('#bback').onclick=function(){ openBans(); };
+  $('#bsave').onclick=function(){
+    var ar=[]; $('#sheet').querySelectorAll('[data-ba]').forEach(function(c){ if(c.checked) ar.push(c.getAttribute('data-ba')); });
+    busy(true);
+    call('saveBan',[PIN,{id:b.id||'', name:$('#bn_name').value, areas:ar, from:$('#bn_from').value, until:$('#bn_until').value, reason:$('#bn_reason').value},ME],
+      function(){ busy(false); toast('✓ Verbot gespeichert'); openBans(); },
+      function(m){ $('#bwarn').innerHTML='<div class="warn">'+esc(m)+'</div>'; });
+  };
+  if($('#bdelban')) $('#bdelban').onclick=function(){
+    busy(true); call('deleteBan',[PIN,b.id,ME],function(){ busy(false); toast('Verbot aufgehoben'); openBans(); });
+  };
+}
+
 /* ---------- Verwaltung (nur Admin) ---------- */
 var PROT = null, PF = 'all', PSEL = '';
 var ADM = null, ATAB = 'set', TAREA = 'Chill', ODAYS = ['Mo','Di','Mi','Do','Fr','Sa'];
@@ -422,8 +493,8 @@ function renderAdmin(){
     var html='<p class="note" style="margin-top:4px">Nutzung der letzten 14 Tage ('+fd(PROT.from)+' – '+fd(PROT.to)+')</p>'+
       '<p style="margin:8px 0"><span class="pill ok">✓ '+cnt.ok+'</span> <span class="pill bad">✗ '+cnt.bad+'</span> <span class="pill open">? '+cnt.open+' nicht geprüft</span></p>'+
       '<label>Personen <small style="font-weight:400">(antippen = nur diese Person)</small></label>'+
-      (PROT.persons.length ? '<table class="ptable"><tr><th>Name</th><th class="n">Nutzungen</th><th class="n">✓</th><th class="n">✗</th><th class="n">?</th></tr>'+
-        PROT.persons.map(function(p){ return '<tr data-ps="'+esc(p.name)+'" class="'+(PSEL===p.name?'sel':'')+'" style="cursor:pointer"><td><b>'+esc(p.name)+'</b></td><td class="n">'+p.uses+'</td><td class="n">'+(p.ok||'')+'</td><td class="n">'+(p.bad?'<span class="pill bad">'+p.bad+'</span>':'')+'</td><td class="n">'+(p.open||'')+'</td></tr>'; }).join('')+'</table>'
+      (PROT.persons.length ? '<table class="ptable"><tr><th>Name</th><th class="n">Nutzungen</th><th class="n">✓</th><th class="n">✗</th><th class="n">?</th><th></th></tr>'+
+        PROT.persons.map(function(p){ return '<tr data-ps="'+esc(p.name)+'" class="'+(PSEL===p.name?'sel':'')+'" style="cursor:pointer"><td><b>'+esc(p.name)+'</b></td><td class="n">'+p.uses+'</td><td class="n">'+(p.ok||'')+'</td><td class="n">'+(p.bad?'<span class="pill bad">'+p.bad+'</span>':'')+'</td><td class="n">'+(p.open||'')+'</td><td><button data-pban="'+esc(p.name)+'" style="background:#fff0f0;border-radius:8px;padding:4px 8px" title="Verbot eintragen">🚫</button></td></tr>'; }).join('')+'</table>'
         : '<div class="empty">Keine Nutzungen in diesem Zeitraum.</div>')+
       '<div class="hfilter" style="margin-top:14px">'+[['all','Alle'],['bad','✗ Nicht ordentlich'],['open','? Nicht geprüft'],['ok','✓ Ordentlich']].map(function(f){ return '<button data-pf="'+f[0]+'" class="'+(PF===f[0]?'on':'')+'">'+f[1]+'</button>'; }).join('')+
       (PSEL?'<button data-ps="">✕ '+esc(PSEL)+'</button>':'')+'</div>';
@@ -436,6 +507,7 @@ function renderAdmin(){
     html += '<div class="row"><button class="btn gray" id="acancel">Schließen</button><button class="btn" id="areload">↻ Neu laden</button></div>';
     el.innerHTML=html;
     el.querySelectorAll('[data-ps]').forEach(function(x){ x.onclick=function(){ var v=x.getAttribute('data-ps'); PSEL = (v===PSEL? '' : v); renderAdmin(); }; });
+    el.querySelectorAll('[data-pban]').forEach(function(x){ x.onclick=function(ev){ ev.stopPropagation(); banForm({name:x.getAttribute('data-pban')}); }; });
     el.querySelectorAll('[data-pf]').forEach(function(x){ x.onclick=function(){ PF=x.getAttribute('data-pf'); renderAdmin(); }; });
     $('#acancel').onclick=close;
     $('#areload').onclick=function(){ PROT=null; renderAdmin(); };
